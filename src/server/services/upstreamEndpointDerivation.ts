@@ -4,6 +4,7 @@ import {
 } from '../proxy-core/capabilities/conversationFileCapabilities.js';
 import type { UpstreamEndpoint } from '../proxy-core/orchestration/upstreamRequest.js';
 import { fetchModelPricingCatalog } from './modelPricingService.js';
+import { config } from '../config.js';
 import {
   applyUpstreamEndpointRuntimePreference,
   buildEndpointCapabilityProfile,
@@ -175,6 +176,15 @@ export async function resolveUpstreamEndpointCandidates(
     })
   );
   const finalizeCandidates = (candidates: UpstreamEndpoint[]): UpstreamEndpoint[] => {
+    if (config.disableCrossProtocolFallback) {
+      if (hints?.requestKind === 'claude-count-tokens') {
+        return candidates.includes('messages') ? ['messages'] : ([] as UpstreamEndpoint[]);
+      }
+      if (downstreamFormat === 'responses' && candidates.includes('responses')) {
+        return ['responses'];
+      }
+      return candidates.length > 0 ? [candidates[0]] : ([] as UpstreamEndpoint[]);
+    }
     const preferredCandidates = applyRuntimePreference(candidates);
     if (hints?.requestKind === 'claude-count-tokens') {
       return preferredCandidates.includes('messages') ? ['messages'] : ([] as UpstreamEndpoint[]);

@@ -7,7 +7,7 @@ import { isIP, type Socket } from 'node:net';
 import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { SocksClient } from 'socks';
 import type { Dispatcher, RequestInit as UndiciRequestInit } from 'undici';
-import { Agent as UndiciAgent, ProxyAgent } from 'undici';
+import { Agent as UndiciAgent, ProxyAgent, setGlobalDispatcher } from 'undici';
 import { mergeHeadersWithSiteCustomHeaders, type SiteCustomHeadersMergePriority } from './siteCustomHeaders.js';
 import { resolveProxyUrlFromExtraConfig } from './accountExtraConfig.js';
 import { stripTrailingSlashes } from '../../shared/urlNormalization.js';
@@ -183,7 +183,11 @@ function getDispatcherByProxyUrl(proxyUrl: string, skipCache = false): Dispatche
     const parsedProxyUrl = new URL(normalized);
     const dispatcher = SOCKS_PROXY_PROTOCOLS.has(parsedProxyUrl.protocol.toLowerCase())
       ? createSocksDispatcher(parsedProxyUrl)
-      : new ProxyAgent(normalized);
+      : new ProxyAgent({
+        uri: normalized,
+        headersTimeout: config.undiciTimeoutMs,
+        bodyTimeout: config.undiciTimeoutMs,
+      });
     if (!skipCache) {
       dispatcherCache.set(normalized, dispatcher);
     }
@@ -308,6 +312,8 @@ async function createSocksSocket(
 function createSocksDispatcher(proxyUrl: URL): Dispatcher {
   const socksProxy = parseSocksProxyUrl(proxyUrl);
   return new UndiciAgent({
+    headersTimeout: config.undiciTimeoutMs,
+    bodyTimeout: config.undiciTimeoutMs,
     connect: (connectOptions, callback) => {
       void createSocksSocket(connectOptions, socksProxy)
         .then((socket) => callback(null, socket))
@@ -502,6 +508,13 @@ export function withSiteRecordProxyRequestInit(
   const proxyUrl = accountNormalized || siteProxyUrl;
   const isAccountOverride = !!accountNormalized && accountNormalized !== siteProxyUrl;
   return withExplicitProxyRequestInit(proxyUrl, nextOptions, isAccountOverride);
+}
+
+export function applyDefaultUndiciTimeout(timeoutMs = config.undiciTimeoutMs): void {
+  setGlobalDispatcher(new UndiciAgent({
+    headersTimeout: timeoutMs,
+    bodyTimeout: timeoutMs,
+  }));
 }
 
 export function resolveChannelProxyUrl(

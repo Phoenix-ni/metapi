@@ -1,4 +1,5 @@
 import { isClaudeFamilyModel } from '../shared/modelBrand.js';
+import { config } from '../config.js';
 import { createHash } from 'node:crypto';
 import type { ConversationFileInputSummary } from '../proxy-core/capabilities/conversationFileCapabilities.js';
 import type { DownstreamFormat } from '../transformers/shared/normalized.js';
@@ -381,6 +382,7 @@ export function recordUpstreamEndpointFailure(input: {
     wantsContinuationAwareResponses?: boolean;
   };
 }): UpstreamEndpointRuntimeMemoryWrite | null {
+  if (config.disableCrossProtocolFallback) return null;
   const capabilityProfile = buildEndpointCapabilityProfile({
     modelName: input.modelName,
     requestedModelHint: input.requestedModelHint,

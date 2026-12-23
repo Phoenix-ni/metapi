@@ -32,6 +32,7 @@ import { oauthRoutes } from './routes/api/oauth.js';
 import { siteAnnouncementsRoutes } from './routes/api/siteAnnouncements.js';
 import { updateCenterRoutes } from './routes/api/updateCenter.js';
 import { proxyRoutes } from './routes/proxy/router.js';
+import { applyDefaultUndiciTimeout } from './services/siteProxy.js';
 import { startScheduler } from './services/checkinScheduler.js';
 import * as routeRefreshWorkflow from './services/routeRefreshWorkflow.js';
 import { startProxyFileRetentionService, stopProxyFileRetentionService } from './services/proxyFileRetentionService.js';
@@ -299,6 +300,9 @@ app.addHook('onClose', async () => {
 });
 
 // Start server
+if (!process.env.VITEST) {
+  applyDefaultUndiciTimeout();
+}
 try {
   await app.listen({ port: config.port, host: config.listenHost });
   const summaryLines = buildStartupSummaryLines({

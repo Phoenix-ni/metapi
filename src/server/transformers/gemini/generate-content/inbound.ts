@@ -68,6 +68,7 @@ function cloneGenerationConfig(value: unknown): GeminiRecord | undefined {
     'logprobs',
     'thinkingConfig',
     'imageConfig',
+    'speechConfig',
   ];
   const next: GeminiRecord = {};
   for (const key of allowedKeys) {

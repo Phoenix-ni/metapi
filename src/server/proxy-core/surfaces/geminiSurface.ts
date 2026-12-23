@@ -27,6 +27,7 @@ import {
 } from '../../transformers/gemini/generate-content/index.js';
 import { createChatEndpointStrategy } from '../../transformers/shared/chatEndpointStrategy.js';
 import { normalizeUpstreamFinalResponse } from '../../transformers/shared/normalized.js';
+import { enhanceGeminiTtsRequest, stripAstrBotDoubleWavHeader } from './geminiTtsEnhancer.js';
 import { resolveAntigravityProviderAction } from '../providers/antigravityRuntime.js';
 import {
   createGeminiCliStreamReader,
@@ -517,6 +518,7 @@ export async function geminiProxyRoute(app: FastifyInstance) {
         isGeminiCliDownstream ? omitGeminiCliModelField(request.body) : (request.body || {}),
         actualModel,
       );
+      await enhanceGeminiTtsRequest(normalizedBody, actualModel, request);
       let oauth = getOauthInfoFromAccount(selected.account);
       const isGeminiCli = isGeminiCliPlatform(selected.site.platform);
       const isInternalGemini = isInternalGeminiPlatform(selected.site.platform);
@@ -954,6 +956,7 @@ export async function geminiProxyRoute(app: FastifyInstance) {
               unwrappedPayload,
               isStreamAction,
             );
+          stripAstrBotDoubleWavHeader(responsePayload, actualModel, request);
           const parsedUsage = parseProxyUsage(aggregateState);
           const latency = Date.now() - startTime;
 

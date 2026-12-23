@@ -173,6 +173,7 @@ function extractRequestSemantics(requestPayload: unknown): TransformerMetadata {
       'logprobs',
       'thinkingConfig',
       'imageConfig',
+      'speechConfig',
     ];
     for (const key of preservedKeys) {
       if (generationConfig[key] !== undefined) {

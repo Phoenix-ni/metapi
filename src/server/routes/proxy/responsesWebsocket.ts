@@ -8,6 +8,7 @@ import { extractBearerToken, headerValueToString } from '../../shared/headers.js
 import { authorizeProxyRequest } from '../../middleware/auth.js';
 import { createCodexWebsocketRuntime } from '../../proxy-core/runtime/codexWebsocketRuntime.js';
 import { handleResponsesWebsocketConnection } from '../../proxy-core/surfaces/responsesWebsocketSurface.js';
+import { handleGeminiLiveWebsocket } from '../../proxy-core/surfaces/geminiLiveWebsocketSurface.js';
 
 const installedApps = new WeakSet<FastifyInstance>();
 const WS_TURN_STATE_HEADER = 'x-codex-turn-state';
@@ -51,7 +52,10 @@ export function ensureResponsesWebsocketTransport(app: FastifyInstance) {
   app.server.on('upgrade', (request, socket, head) => {
     void (async () => {
       const url = new URL(request.url || '/', 'http://localhost');
-      if (url.pathname !== '/v1/responses') return;
+      const isResponsesWs = url.pathname === '/v1/responses';
+      const isGeminiLiveWs = url.pathname === '/v1beta/live'
+        || url.pathname === '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+      if (!isResponsesWs && !isGeminiLiveWs) return;
       const token = extractWebsocketAuthToken(request, url);
       const authResult = await authorizeProxyRequest(request, token);
       if (!authResult.ok) {
@@ -60,8 +64,13 @@ export function ensureResponsesWebsocketTransport(app: FastifyInstance) {
         return;
       }
       websocketServer.handleUpgrade(request, socket, head, (client) => {
-        void handleResponsesWebsocketConnection(app, client, request, authResult, codexWebsocketRuntime)
-          .catch(() => client.terminate());
+        if (isGeminiLiveWs) {
+          void handleGeminiLiveWebsocket(client, request, url)
+            .catch(() => client.terminate());
+        } else {
+          void handleResponsesWebsocketConnection(app, client, request, authResult, codexWebsocketRuntime)
+            .catch(() => client.terminate());
+        }
       });
     })().catch(() => {
       writeUpgradeHttpError(socket, 500, 'internal websocket proxy error');
